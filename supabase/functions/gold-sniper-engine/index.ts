@@ -119,6 +119,25 @@ const SESSION_FILTERED_TFS = ['1M', '5M'];
 // DXY veto is overridden. With a mixed board, DXY still vetoes hard.
 const DXY_OVERRIDE_CONFLUENCE = 5;
 
+// ── RSI block bands (data-driven, gate_ctx cohorts Oct 1 - Dec 15, n=1,279) ──
+// Negative in at least 2 of 3 months on every band below.
+// 15M RSI 55-65: -225 pips over 68 trades (47.1% WR) — the 15M's single biggest leak.
+// 1H  RSI >=60: -166 pips (Oct -101, Nov +36, Dec -101).
+// 4H  RSI >=55: -362 pips over 9 trades (negative all 3 months: -83/-233/-45).
+// NOTE: 15M RSI >=65 is +303 pips (69% WR) — only the 55-65 band loses, so keep 65+.
+const RSI_BLOCK_BANDS: Record<string, [number, number][]> = {
+  '15M': [[55, 65]],
+  '1H':  [[60, 100]],
+  '4H':  [[55, 100]],
+};
+
+function rsiBlocked(l: string, rsi: number | null): boolean {
+  if (rsi == null) return false;
+  const bands = RSI_BLOCK_BANDS[l];
+  if (!bands) return false;
+  return bands.some(([lo, hi]) => rsi >= lo && rsi < hi);
+}
+
 function isSessionActive(tf: string, date: Date): boolean {
   // Convert to IST (UTC+5:30)
   const istOffset = 5.5 * 60 * 60 * 1000;
@@ -132,9 +151,12 @@ function isSessionActive(tf: string, date: Date): boolean {
   // 5M -65.8 (5W/9L), 15M -92.7 (1W/9L), 30M -130.1 (2W/11L), 1H -13 (1W/3, included)
   if ((tf === '5M' || tf === '15M' || tf === '30M' || tf === '1H') && istHours >= 18.0 && istHours < 19.0) return false;
   // 1M: 00:00-00:59 dead NY liquidity (1W/9L, -70) + 20:00-20:59 post-NY chop (6W/19L, -42)
-  if (tf === '1M' && ((istHours >= 0.0 && istHours < 1.0) || (istHours >= 20.0 && istHours < 21.0))) return false;
-  // 15M: 00:00-02:59 Asian dead liquidity (2W/10L, -79.3 pips)
-  if (tf === '15M' && istHours < 3.0) return false;
+  // 1M adds 12:00-12:59 IST (London open chop): -28.5 pips over 15 trades, negative all 3 months.
+  if (tf === '1M' && ((istHours >= 0.0 && istHours < 1.0) || (istHours >= 12.0 && istHours < 13.0) || (istHours >= 20.0 && istHours < 21.0))) return false;
+  // 15M: Asian dead liquidity extended 2026-12-16 — 00:00-05:59 and 07:00-07:59.
+  // gate_ctx cohorts: hours 3-5 & 7 = -212 pips over 102 trades (negative 2 of 3 months,
+  // Dec -181). Hour 06:00 is strongly POSITIVE (+224, 80.6% WR) so it stays open.
+  if (tf === '15M' && (istHours < 6.0 || (istHours >= 7.0 && istHours < 8.0))) return false;
 
   if (!SESSION_FILTERED_TFS.includes(tf)) return true; // Higher TFs trade all sessions
   const inLondon = istHours >= 12.5 && istHours < 21.0;
@@ -1286,7 +1308,7 @@ Deno.serve(async (req) => {
       const minSpread = atr * (MIN_EMA_SPREAD_ATR_PCT[l] || 0.10);
       const spreadOK = emaSpread >= minSpread;
 
-      const rsiNeutralAllTP = (l === '1M' || l === '5M') && rsi != null && rsi >= 40 && rsi <= 60;
+      const rsiNeutralAllTP = ((l === '1M' || l === '5M') && rsi != null && rsi >= 40 && rsi <= 60) || rsiBlocked(l, rsi);
 
       // 5M trend alignment for 1M
       let trendAlignedAllTP = true;
@@ -1402,7 +1424,7 @@ Deno.serve(async (req) => {
 
       // RSI filter: only for 1M/5M (choppy market prevention)
       // Higher TFs should re-enter regardless of RSI — RSI 40-60 is normal in trends
-      const rsiNeutral = (l === '1M' || l === '5M') && rsi != null && rsi >= 40 && rsi <= 60;
+      const rsiNeutral = ((l === '1M' || l === '5M') && rsi != null && rsi >= 40 && rsi <= 60) || rsiBlocked(l, rsi);
 
       // 5M trend alignment for 1M: only take 1M signals that agree with 5M EMA direction
       // This filters out counter-trend 1M noise — the #1 cause of 1M losses
