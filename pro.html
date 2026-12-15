@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Gold Sniper · Desk</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07080a; --panel:#0e1015; --panel2:#12151c; --line:#1c2029; --line2:#262b36;
+  --txt:#e8eaef; --dim:#8b90a0; --faint:#5f6575;
+  --gold:#e8c14a; --grn:#35d07f; --red:#ff5c5c; --blue:#5b9dff;
+  --mono:'SF Mono',ui-monospace,'JetBrains Mono',Menlo,Consolas,monospace;
+}
+html,body{background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body{padding:0 0 40px;max-width:1500px;margin:0 auto}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;font-feature-settings:'tnum' 1}
+.pos{color:var(--grn)} .neg{color:var(--red)} .dim{color:var(--dim)} .gold{color:var(--gold)}
+/* header */
+header{position:sticky;top:0;z-index:20;background:rgba(7,8,10,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:12px 18px}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#e8c14a,#a8862a);display:grid;place-items:center;font-size:13px;font-weight:800;color:#0a0a0a}
+.bname{font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.bsub{font-size:10.5px;color:var(--faint);letter-spacing:.06em;margin-top:2px}
+.pricebox{display:flex;align-items:baseline;gap:10px}
+.price{font-size:27px;font-weight:600;letter-spacing:-.02em;font-family:var(--mono)}
+.chg{font-size:12px;font-family:var(--mono)}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{border:1px solid var(--line2);background:var(--panel);border-radius:8px;padding:6px 10px;font-size:11px;color:var(--dim);white-space:nowrap}
+.chip b{color:var(--txt);font-family:var(--mono)}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--grn);margin-right:6px;box-shadow:0 0 9px var(--grn);animation:pulse 2.4s infinite}
+.dot.off{background:var(--red);box-shadow:0 0 9px var(--red)}
+@keyframes pulse{50%{opacity:.45}}
+/* layout */
+.wrap{padding:16px 18px 0}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:9px;margin-bottom:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:12px 13px}
+.kpi .l{font-size:9.5px;letter-spacing:.15em;color:var(--faint);text-transform:uppercase;margin-bottom:6px}
+.kpi .v{font-size:21px;font-weight:600;letter-spacing:-.02em;font-family:var(--mono)}
+.kpi .s{font-size:10.5px;color:var(--faint);margin-top:3px}
+.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:10px;margin-bottom:10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 15px}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:11px;flex-wrap:wrap}
+.pt{font-size:10.5px;letter-spacing:.15em;color:var(--dim);text-transform:uppercase;font-weight:600}
+.ps{font-size:10.5px;color:var(--faint)}
+svg{display:block;width:100%;overflow:visible}
+/* heatmap */
+.hmwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table.hmx{border-spacing:3px;border-collapse:separate;min-width:760px;width:100%}
+.hm{width:100%;height:26px;text-align:center;font-size:9.5px;color:#dfe3ea;font-family:var(--mono);border-radius:3px}
+.hm.empty{background:#0a0c10}
+.hh{font-size:8.5px;color:var(--faint);font-weight:500;text-align:center;padding-bottom:4px;font-family:var(--mono)}
+.tflab{font-size:11.5px;font-weight:700;color:var(--gold);text-align:right;padding-right:8px;white-space:nowrap}
+/* trades */
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.fb{border:1px solid var(--line2);background:transparent;color:var(--dim);border-radius:7px;padding:5px 11px;font-size:11px;cursor:pointer;font-weight:600;transition:.15s}
+.fb:hover{border-color:var(--gold);color:var(--txt)}
+.fb.on{background:rgba(232,193,74,.14);border-color:rgba(232,193,74,.5);color:var(--gold)}
+.tblwrap{overflow-x:auto}
+table.tr{width:100%;border-collapse:collapse;font-size:12px;min-width:760px}
+table.tr th{text-align:left;font-size:9.5px;letter-spacing:.11em;color:var(--faint);text-transform:uppercase;padding:0 9px 8px;font-weight:600}
+table.tr td{padding:8px 9px;border-top:1px solid #14171e;white-space:nowrap}
+table.tr tr:hover td{background:rgba(255,255,255,.015)}
+.long{color:var(--grn);font-size:10.5px;font-weight:700;letter-spacing:.04em}
+.short{color:var(--red);font-size:10.5px;font-weight:700;letter-spacing:.04em}
+.tfpill{background:#171b23;border-radius:5px;padding:2px 7px;font-size:10px;font-weight:700;color:#c8cdd8}
+.grade{display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;border-radius:5px;font-size:10px;font-weight:800}
+.ga{background:rgba(53,208,127,.15);color:var(--grn)} .gb{background:rgba(232,193,74,.15);color:var(--gold)}
+.gc{background:rgba(255,92,92,.13);color:#ff7a7a}
+/* open positions */
+.posrow{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid #14171e;font-size:12px;flex-wrap:wrap}
+.posrow:last-child{border-bottom:none}
+.flat{color:var(--faint);font-size:12px;padding:18px 0;text-align:center;border:1px dashed var(--line2);border-radius:9px}
+.bar{height:5px;border-radius:3px;background:#1a1e27;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#35d07f,#7ce3ac)}
+/* tf table */
+table.tfs{width:100%;border-collapse:collapse;font-size:12px}
+table.tfs th{text-align:right;font-size:9.5px;letter-spacing:.1em;color:var(--faint);text-transform:uppercase;padding:0 8px 7px}
+table.tfs th:first-child{text-align:left}
+table.tfs td{padding:7px 8px;border-top:1px solid #14171e;text-align:right;font-family:var(--mono)}
+table.tfs td:first-child{text-align:left;font-family:inherit;font-weight:700;color:var(--gold)}
+.foot{display:flex;justify-content:space-between;font-size:10px;color:var(--faint);letter-spacing:.05em;margin-top:12px;flex-wrap:wrap;gap:6px}
+.skel{background:linear-gradient(90deg,#12151c,#1a1e27,#12151c);background-size:200% 100%;animation:sh 1.3s infinite;border-radius:5px;color:transparent!important}
+@keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@media(max-width:1080px){.kpis{grid-template-columns:repeat(3,1fr)}.grid{grid-template-columns:1fr}}
+@media(max-width:640px){
+  .wrap{padding:12px 12px 0} header{padding:10px 12px}
+  .price{font-size:22px} .kpis{grid-template-columns:repeat(2,1fr);gap:7px}
+  .kpi{padding:10px 11px} .kpi .v{font-size:18px}
+  .chip{font-size:10px;padding:5px 8px} .panel{padding:12px 12px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <div class="brand">
+      <div class="logo">GS</div>
+      <div>
+        <div class="bname">Gold Sniper</div>
+        <div class="bsub">MULTI-TIMEFRAME DESK · XAUUSD</div>
+      </div>
+    </div>
+    <div class="pricebox">
+      <div class="price mono" id="px">—</div>
+      <div class="chg mono dim" id="chg">loading</div>
+    </div>
+  </div>
+  <div class="hrow" style="margin-top:10px">
+    <div class="chips" id="chips">
+      <div class="chip"><span class="dot" id="live"></span><span id="liveTxt">CONNECTING</span></div>
+    </div>
+    <div class="chips" id="chips2"></div>
+  </div>
+</header>
+<div class="wrap">
+  <div class="filters" id="periodBar" style="margin-bottom:10px"></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid">
+    <div class="panel">
+      <div class="ph"><div class="pt">Equity curve · cumulative pips</div><div class="ps" id="eqRange"></div></div>
+      <div id="eqBox"><svg id="eq" viewBox="0 0 900 190" preserveAspectRatio="none" style="height:190px"></svg></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><div class="pt">Open risk</div><div class="ps" id="heatTxt">portfolio heat</div></div>
+      <div id="openBox"><div class="flat">loading…</div></div>
+    </div>
+  </div>
+  <div class="panel" style="margin-bottom:10px">
+    <div class="ph">
+      <div class="pt">Pips by timeframe × entry hour (IST)</div>
+      <div class="ps">green = profitable cohort · red = leaking</div>
+    </div>
+    <div class="hmwrap"><table class="hmx" id="hm"></table></div>
+  </div>
+  <div class="grid" style="grid-template-columns:1fr 1.05fr">
+    <div class="panel">
+      <div class="ph"><div class="pt">Timeframe scorecard</div><div class="ps" id="tfRange"></div></div>
+      <table class="tfs" id="tfs"></table>
+    </div>
+    <div class="panel">
+      <div class="ph"><div class="pt">Edge by setup grade</div><div class="ps">confluence at entry</div></div>
+      <table class="tfs" id="grades"></table>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="ph">
+      <div class="pt">Trade explorer</div>
+      <div class="ps" id="trCount"></div>
+    </div>
+    <div class="filters" id="filters"></div>
+    <div class="tblwrap">
+      <table class="tr" id="tr">
+        <thead><tr><th>Closed</th><th>TF</th><th>Side</th><th>Entry</th><th>Exit</th><th>Reason</th><th>Held</th><th>Grade</th><th>Pips</th><th>R</th></tr></thead>
+        <tbody id="trBody"></tbody>
+      </table>
+    </div>
+    <div class="foot"><span>R = pips ÷ initial risk (SL distance) · Grade = confluence A≥5/6, B=4/6, C≤3/6</span><span id="stamp"></span></div>
+  </div>
+</div>
+<script>
+const ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNjaGVncGt3ZndrZ2ZtbXBuemljIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY4NjAzMTQsImV4cCI6MjEwMjQzNjMxNH0.nC4NmdgTt4HL9Q7v0qM1QzmkRniJx9HwZRbfX460W74';
+const REST='https://schegpkwfwkgfmmpnzic.supabase.co/rest/v1';
+const FN='https://schegpkwfwkgfmmpnzic.supabase.co/functions/v1/get-live-price';
+const H={apikey:ANON,Authorization:'Bearer '+ANON};
+const TFS=['1M','5M','15M','30M','1H','4H'];
+const SLM={'1M':2.5,'5M':2.5,'15M':2.0,'30M':2.0,'1H':2.0,'4H':2.0};
+const f1=n=>(n>=0?'+':'')+n.toFixed(1);
+const f0=n=>(n>=0?'+':'')+Math.round(n).toLocaleString();
+const nf=n=>n.toLocaleString(undefined,{maximumFractionDigits:2});
+
+let TRADES=[], VIEW=[], FILTER={tf:'ALL',res:'ALL'}, PERIOD='90';
+
+async function fetchAll(path){
+  const out=[]; let from=0;
+  for(let i=0;i<12;i++){
+    const r=await fetch(REST+path,{headers:{...H,'Range-Unit':'items','Range':from+'-'+(from+999)}});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const page=await r.json();
+    if(!Array.isArray(page)||!page.length) break;
+    out.push(...page);
+    if(page.length<1000) break;
+    from+=1000;
+  }
+  return out;
+}
+
+function metrics(trades){
+  const n=trades.length;
+  const wins=trades.filter(t=>t.p>0), losses=trades.filter(t=>t.p<0);
+  const gp=wins.reduce((s,t)=>s+t.p,0), gl=Math.abs(losses.reduce((s,t)=>s+t.p,0));
+  const pips=trades.reduce((s,t)=>s+t.p,0);
+  let peak=-1e9,dd=0,run=0;
+  trades.slice().sort((a,b)=>a.d-b.d).forEach(t=>{run+=t.p;peak=Math.max(peak,run);dd=Math.max(dd,peak-run);});
+  const rs=trades.filter(t=>t.R!=null).map(t=>t.R);
+  return {n,w:wins.length,l:losses.length,wr:n?100*wins.length/n:0,gp,gl,pips,pf:gl?gp/gl:0,
+    exp:n?pips/n:0,dd,rec:dd?pips/dd:0,avgR:rs.length?rs.reduce((a,b)=>a+b,0)/rs.length:0};
+}
+
+function renderKpis(m){
+  const k=[
+    ['Net pips',f0(m.pips),m.n+' trades',m.pips>=0?'pos':'neg'],
+    ['Win rate',m.wr.toFixed(1)+'%',m.w+'W / '+m.l+'L',''],
+    ['Expectancy',(m.exp>=0?'+':'')+m.exp.toFixed(2),'pips per trade',m.exp>=0?'pos':'neg'],
+    ['Profit factor',m.pf.toFixed(2),nf(m.gp)+' / '+nf(m.gl),m.pf>=1?'pos':'neg'],
+    ['Max drawdown','-'+Math.round(m.dd),'pips peak-to-trough','neg'],
+    ['Recovery',m.rec.toFixed(2),'net ÷ drawdown',m.rec>=1?'pos':'dim'],
+  ];
+  document.getElementById('kpis').innerHTML=k.map(([l,v,s,c])=>
+    `<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`).join('');
+}
+
+function renderEquity(trades){
+  const byDay={};
+  trades.forEach(t=>{const d=t.d;byDay[d]=(byDay[d]||0)+t.p;});
+  const days=Object.keys(byDay).sort();
+  let run=0; const pts=days.map(d=>{run+=byDay[d];return {d,v:run};});
+  if(pts.length<2){document.getElementById('eqBox').innerHTML='<div class="flat">not enough data</div>';return;}
+  const W=900,Hh=190,pad=6;
+  const vals=pts.map(p=>p.v), mx=Math.max(...vals), mn=Math.min(...vals);
+  const X=i=>pad+i*(W-2*pad)/(pts.length-1);
+  const Y=v=>Hh-pad-(v-mn)/((mx-mn)||1)*(Hh-2*pad);
+  const line=pts.map((p,i)=>`${i?'L':'M'}${X(i).toFixed(1)},${Y(p.v).toFixed(1)}`).join(' ');
+  const area=line+` L${X(pts.length-1).toFixed(1)},${Hh-pad} L${pad},${Hh-pad} Z`;
+  const zero=Y(0);
+  const last=vals[vals.length-1];
+  const col=last>=0?'#35d07f':'#ff5c5c';
+  document.getElementById('eq').innerHTML=`
+    <defs><linearGradient id="gq" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${col}" stop-opacity=".30"/><stop offset="1" stop-color="${col}" stop-opacity="0"/>
+    </linearGradient></defs>
+    <line x1="0" y1="${zero}" x2="${W}" y2="${zero}" stroke="#232733" stroke-width="1" stroke-dasharray="3 4"/>
+    <path d="${area}" fill="url(#gq)"/>
+    <path d="${line}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="${X(pts.length-1)}" cy="${Y(last)}" r="3.5" fill="${col}"/>
+    <text x="${W-2}" y="${Y(last)-9}" fill="${col}" font-size="11" text-anchor="end" font-family="monospace">${f0(last)}</text>
+    <text x="${pad}" y="${Hh-1}" fill="#5f6575" font-size="9" font-family="monospace">${pts[0].d.slice(5)}</text>
+    <text x="${W-2}" y="${Hh-1}" fill="#5f6575" font-size="9" text-anchor="end" font-family="monospace">${pts[pts.length-1].d.slice(5)}</text>`;
+  document.getElementById('eqRange').textContent=pts[0].d+' → '+pts[pts.length-1].d;
+}
+
+function renderHeat(trades){
+  const grid={}; TFS.forEach(tf=>{grid[tf]={};for(let h=0;h<24;h++)grid[tf][h]=null;});
+  trades.forEach(t=>{
+    if(t.h==null||!grid[t.tf]||t.h<0||t.h>23)return;
+    const c=grid[t.tf][t.h]||{n:0,p:0}; c.n++; c.p+=t.p; grid[t.tf][t.h]=c;
+  });
+  let maxAbs=1;
+  TFS.forEach(tf=>Object.values(grid[tf]).forEach(c=>{if(c)maxAbs=Math.max(maxAbs,Math.abs(c.p));}));
+  let html='<tr><td></td>'+Array.from({length:24},(_,h)=>`<th class="hh">${String(h).padStart(2,'0')}</th>`).join('')+'</tr>';
+  TFS.forEach(tf=>{
+    html+=`<tr><td class="tflab">${tf}</td>`;
+    for(let h=0;h<24;h++){
+      const c=grid[tf][h];
+      if(!c){html+='<td class="hm empty"></td>';continue;}
+      const a=Math.min(1,Math.abs(c.p)/maxAbs);
+      const bg=c.p>=0?`rgba(53,208,127,${(0.09+a*0.62).toFixed(2)})`:`rgba(255,92,92,${(0.09+a*0.62).toFixed(2)})`;
+      html+=`<td class="hm" style="background:${bg}" title="${tf} ${String(h).padStart(2,'0')}:00 IST — ${c.n} trades, ${f1(c.p)} pips">${Math.round(c.p)}</td>`;
+    }
+    html+='</tr>';
+  });
+  document.getElementById('hm').innerHTML=html;
+}
+
+function renderTfTable(trades){
+  let html='<tr><th>TF</th><th>Trades</th><th>WR</th><th>Pips</th><th>Pips/tr</th><th>Avg R</th></tr>';
+  TFS.forEach(tf=>{
+    const sub=trades.filter(t=>t.tf===tf); if(!sub.length)return;
+    const m=metrics(sub);
+    html+=`<tr><td>${tf}</td><td>${m.n}</td><td class="${m.wr>=55?'pos':m.wr>=45?'':'neg'}">${m.wr.toFixed(0)}%</td>
+      <td class="${m.pips>=0?'pos':'neg'}">${f1(m.pips)}</td><td class="${m.exp>=0?'pos':'neg'}">${m.exp.toFixed(2)}</td>
+      <td class="${m.avgR>=0?'pos':'neg'}">${m.avgR.toFixed(2)}</td></tr>`;
+  });
+  document.getElementById('tfs').innerHTML=html;
+  const months=[...new Set(trades.map(t=>t.d.slice(0,7)))].sort();
+  document.getElementById('tfRange').textContent=months.length?months[0]+' → '+months[months.length-1]:'';
+}
+
+function renderGrades(trades){
+  const g={A:[],B:[],C:[],'—':[]};
+  trades.forEach(t=>{const k=t.conf==null?'—':(t.conf>=5?'A':t.conf===4?'B':'C');g[k].push(t);});
+  let html='<tr><th>Grade</th><th>Trades</th><th>WR</th><th>Pips</th><th>Pips/tr</th><th>Avg R</th></tr>';
+  ['A','B','C','—'].forEach(k=>{
+    const sub=g[k]; if(!sub.length)return;
+    const m=metrics(sub);
+    const cls=k==='A'?'ga':k==='B'?'gb':k==='C'?'gc':'';
+    html+=`<tr><td><span class="grade ${cls}">${k}</span></td><td>${m.n}</td><td class="${m.wr>=55?'pos':'neg'}">${m.wr.toFixed(0)}%</td>
+      <td class="${m.pips>=0?'pos':'neg'}">${f1(m.pips)}</td><td class="${m.exp>=0?'pos':'neg'}">${m.exp.toFixed(2)}</td>
+      <td class="${m.avgR>=0?'pos':'neg'}">${m.avgR.toFixed(2)}</td></tr>`;
+  });
+  document.getElementById('grades').innerHTML=html;
+}
+
+function renderOpen(d){
+  const box=document.getElementById('openBox');
+  const tfs=d.allTimeframes||[];
+  const act=tfs.filter(t=>t.status==='active');
+  const armed=tfs.filter(t=>t.status==='waiting'&&t.direction);
+  let heat=0;
+  if(act.length){
+    box.innerHTML=act.map(t=>{
+      const risk=Math.abs(t.entry-t.sl), pct=risk*act.length;
+      heat+=1;
+      const tps=[t.tp1Hit,t.tp2Hit,t.tp3Hit].filter(Boolean).length;
+      return `<div class="posrow"><span class="tfpill">${t.timeframe}</span>
+        <span class="${t.direction==='long'?'long':'short'}">${(t.direction||'').toUpperCase()}</span>
+        <span class="mono">${Number(t.entry).toFixed(2)}</span>
+        <span class="mono dim" style="font-size:11px">TP1 ${Number(t.tp1).toFixed(2)} · SL ${Number(t.sl).toFixed(2)}</span>
+        <span class="mono ${tps?'pos':''}" style="margin-left:auto;font-size:11px">${tps}/3 TP</span></div>`;
+    }).join('');
+  } else {
+    box.innerHTML='<div class="flat">FLAT · no open positions</div>';
+  }
+  if(armed.length){
+    box.innerHTML+=`<div style="margin-top:12px;font-size:10.5px;color:var(--faint);letter-spacing:.08em">ARMED · AWAITING FILL</div>`+
+      armed.map(t=>`<div class="posrow"><span class="tfpill">${t.timeframe}</span>
+        <span class="${t.direction==='long'?'long':'short'}">${(t.direction||'').toUpperCase()}</span>
+        <span class="mono dim">${Number(t.entry).toFixed(2)}</span>
+        <span class="dim" style="font-size:11px;margin-left:auto">cycle #${t.cycle||'-'}</span></div>`).join('');
+  }
+  document.getElementById('heatTxt').textContent=`heat ${heat}/6 positions`;
+}
+
+function renderTrades(){
+  const list=VIEW.slice(0,60);
+  document.getElementById('trBody').innerHTML=list.map(t=>{
+    const g=t.conf==null?'—':(t.conf>=5?'A':t.conf===4?'B':'C');
+    const gc=g==='A'?'ga':g==='B'?'gb':g==='C'?'gc':'';
+    const cls=t.p>0?'pos':'neg';
+    return `<tr><td class="mono dim">${t.d.slice(5)} ${t.t}</td><td><span class="tfpill">${t.tf}</span></td>
+      <td class="${t.dir==='long'?'long':'short'}">${(t.dir||'').toUpperCase()}</td>
+      <td class="mono">${Number(t.entry).toFixed(2)}</td><td class="mono">${t.exit?Number(t.exit).toFixed(2):'—'}</td>
+      <td class="dim" style="font-size:11px">${(t.reason||'').replace(/_/g,' ')}</td>
+      <td class="mono dim">${t.dur!=null?t.dur+'m':'—'}</td>
+      <td><span class="grade ${gc}">${g}</span></td>
+      <td class="mono ${cls}"><b>${f1(t.p)}</b></td>
+      <td class="mono ${cls}">${t.R!=null?(t.R>=0?'+':'')+t.R.toFixed(2)+'R':'—'}</td></tr>`;
+  }).join('');
+  document.getElementById('trCount').textContent=`${VIEW.length} of ${TRADES.length} trades · showing latest ${list.length}`;
+}
+
+function applyFilter(){
+  VIEW=TRADES.filter(t=>(FILTER.tf==='ALL'||t.tf===FILTER.tf)&&(FILTER.res==='ALL'||(FILTER.res==='W'?t.p>0:t.p<0)));
+  renderTrades();
+  document.querySelectorAll('#filters .fb').forEach(b=>{
+    b.classList.toggle('on',(b.dataset.k==='tf'&&b.dataset.v===FILTER.tf)||(b.dataset.k==='res'&&b.dataset.v===FILTER.res));
+  });
+}
+
+function periodTrades(){
+  if(PERIOD==='ALL') return TRADES;
+  const days=parseInt(PERIOD,10);
+  const cut=new Date(Date.now()-days*86400000).toISOString().slice(0,10);
+  return TRADES.filter(t=>t.d>=cut);
+}
+function renderAll(){
+  const sub=periodTrades();
+  const m=metrics(sub);
+  renderKpis(m); renderEquity(sub); renderHeat(sub); renderTfTable(sub); renderGrades(sub);
+  VIEW=sub.filter(t=>(FILTER.tf==='ALL'||t.tf===FILTER.tf)&&(FILTER.res==='ALL'||(FILTER.res==='W'?t.p>0:t.p<0)));
+  renderTrades();
+  document.querySelectorAll('#filters .fb').forEach(b=>{
+    b.classList.toggle('on',(b.dataset.k==='tf'&&b.dataset.v===FILTER.tf)||(b.dataset.k==='res'&&b.dataset.v===FILTER.res));
+  });
+}
+function buildPeriod(){
+  const opts=[['30','30D'],['90','90D'],['180','180D'],['ALL','All time']];
+  document.getElementById('periodBar').innerHTML=opts.map(([v,l])=>
+    `<button class="fb ${v===PERIOD?'on':''}" data-p="${v}">${l}</button>`).join('')
+    +'<span style="font-size:10.5px;color:var(--faint);margin-left:8px;align-self:center">metrics window</span>';
+  document.querySelectorAll('#periodBar .fb').forEach(b=>b.onclick=()=>{
+    PERIOD=b.dataset.p;
+    document.querySelectorAll('#periodBar .fb').forEach(x=>x.classList.toggle('on',x.dataset.p===PERIOD));
+    renderAll();
+  });
+}
+function buildFilters(){
+  const mk=(k,v,label)=>`<button class="fb" data-k="${k}" data-v="${v}">${label}</button>`;
+  document.getElementById('filters').innerHTML=
+    mk('tf','ALL','All TF')+TFS.map(tf=>mk('tf',tf,tf)).join('')+
+    '<span style="width:10px"></span>'+mk('res','ALL','All')+mk('res','W','Wins')+mk('res','L','Losses');
+  document.querySelectorAll('#filters .fb').forEach(b=>b.onclick=()=>{
+    FILTER[b.dataset.k]=b.dataset.v; renderAll();
+  });
+}
+
+async function load(){
+  try{
+    const rows=await fetchAll('/trade_history?select=timeframe,direction,entry_price,exit_price,exit_reason,pnl_pips,atr,entry_time,exit_time,duration_minutes,gate_ctx&order=id.asc');
+    TRADES=rows.filter(r=>r.pnl_pips!=null).map(r=>{
+      const et=new Date(r.entry_time);
+      const ist=new Date(et.getTime()+330*60000);
+      const g=r.gate_ctx||{};
+      const atr=Number(r.atr)||0, p=Number(r.pnl_pips)||0;
+      const risk=atr*(SLM[r.timeframe]||2);
+      return {d:ist.toISOString().slice(0,10),t:ist.toISOString().slice(11,16),tf:r.timeframe,
+        dir:r.direction,entry:r.entry_price,exit:r.exit_price,reason:r.exit_reason,p,
+        dur:r.duration_minutes,conf:g.confluence!=null?Number(g.confluence):null,
+        h:g.session_hour!=null?Number(g.session_hour):null,R:risk?p/risk:null};
+    }).sort((a,b)=>(b.d+b.t).localeCompare(a.d+a.t));
+    buildPeriod(); buildFilters(); renderAll();
+    document.getElementById('stamp').textContent='updated '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata'})+' IST';
+  }catch(e){
+    document.getElementById('kpis').innerHTML=`<div class="kpi" style="grid-column:1/-1"><div class="l">Data error</div><div class="v neg" style="font-size:14px">${e.message}</div></div>`;
+  }
+}
+
+async function live(){
+  try{
+    const r=await fetch(FN,{cache:'no-store'});
+    const d=await r.json();
+    if(!d.success) throw new Error('feed');
+    const px=Number(d.price);
+    document.getElementById('px').textContent='$'+px.toFixed(2);
+    const chg=Number(d.change||0), pct=Number(d.changePct||0);
+    const ce=document.getElementById('chg');
+    ce.textContent=(chg>=0?'+':'')+chg.toFixed(2)+' ('+(pct>=0?'+':'')+pct.toFixed(2)+'%)';
+    ce.className='chg mono '+(chg>=0?'pos':'neg');
+    document.getElementById('live').className='dot';
+    document.getElementById('liveTxt').textContent='LIVE';
+    const bull=((d.allTimeframes||[]).filter(t=>t.direction==='long'&&t.status==='active').length);
+    const bear=((d.allTimeframes||[]).filter(t=>t.direction==='short'&&t.status==='active').length);
+    document.getElementById('chips2').innerHTML=
+      `<div class="chip">BOARD <b class="neg">${bear}</b> short · <b class="pos">${bull}</b> long</div>
+       <div class="chip">TF ACTIVE <b>${(d.allTimeframes||[]).filter(t=>t.status==='active').length}/6</b></div>`;
+    renderOpen(d);
+  }catch(e){
+    document.getElementById('live').className='dot off';
+    document.getElementById('liveTxt').textContent='OFFLINE';
+  }
+}
+load(); live(); setInterval(live,10000);
+</script>
+</body></html>
