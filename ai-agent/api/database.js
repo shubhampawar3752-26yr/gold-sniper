@@ -1,7 +1,7 @@
 // Gold Sniper — Database CRUD API
 // Full read/write/delete access to Supabase tables (auth-protected)
 
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://zbhbvlcfjmkohkrrgzmg.supabase.co';
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://xazyznaiqwssuyytbmgt.supabase.co';
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const AUTH_TOKEN = process.env.AGENT_AUTH_TOKEN;
 

@@ -1,7 +1,7 @@
 // Gold Sniper — Data Visualization API
 // Fetches trade data from Supabase and returns chart-ready datasets
 
-const SUPABASE_URL = process.env.SUPABASE_URL || 'https://zbhbvlcfjmkohkrrgzmg.supabase.co';
+const SUPABASE_URL = process.env.SUPABASE_URL || 'https://xazyznaiqwssuyytbmgt.supabase.co';
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const AUTH_TOKEN = process.env.AGENT_AUTH_TOKEN;

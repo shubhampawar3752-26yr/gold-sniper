@@ -157,7 +157,7 @@ const HTML = `<!DOCTYPE html>
 </div>
 
 <script>
-const API = 'https://zbhbvlcfjmkohkrrgzmg.supabase.co/functions/v1/get-live-price';
+const API = 'https://xazyznaiqwssuyytbmgt.supabase.co/functions/v1/get-live-price';
 let isOnline = false;
 let lastPrice = null;
 
