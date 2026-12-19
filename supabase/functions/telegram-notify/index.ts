@@ -20,6 +20,11 @@ function money(v: unknown): string {
   return Number.isFinite(n) && n !== 0 ? n.toFixed(2) : '?';
 }
 
+function r2(v: unknown): number {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+}
+
 function signed(v: number): string {
   return `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
 }
@@ -81,9 +86,9 @@ function escapeHtml(s: string): string {
 function entryBox(a: Record<string, unknown>): string {
   const tf = String(a.timeframe || '').toUpperCase();
   const dir = String(a.direction || '').toUpperCase();
-  const entry = Number(a.entry);
-  const sl = Number(a.sl);
-  const tps = tpLevels(a.tp);
+  const entry = r2(a.entry);
+  const sl = r2(a.sl);
+  const tps = tpLevels(a.tp).map(r2);
   const icon = dir === 'SELL' ? '🔴' : '🟢';
 
   const rows: string[] = [];
@@ -105,8 +110,8 @@ function tpBox(a: Record<string, unknown>): string {
   const tf = String(a.timeframe || '').toUpperCase();
   const n = a.tp_num ?? a.tpNum ?? '';
   const px = a.tp_price ?? a.tpPrice ?? a.price;
-  const entry = Number(a.entry);
-  const price = Number(px);
+  const entry = r2(a.entry);
+  const price = r2(px);
   const rows = [` PRICE : $${money(price)}`];
   if (Number.isFinite(entry) && entry !== 0) rows.push(` ENTRY : $${money(entry)}`);
   return box(`✅ ${tf} TP${n} HIT`.trim(), rows);
@@ -114,8 +119,8 @@ function tpBox(a: Record<string, unknown>): string {
 
 function slBox(a: Record<string, unknown>): string {
   const tf = String(a.timeframe || '').toUpperCase();
-  const price = Number(a.price);
-  const entry = Number(a.entry);
+  const price = r2(a.price);
+  const entry = r2(a.entry);
   const rows = [` PRICE : $${money(price)}`];
   if (Number.isFinite(entry) && entry !== 0) rows.push(` ENTRY : $${money(entry)}`);
   return box(`🛑 ${tf} SL HIT`.trim(), rows);
@@ -123,7 +128,7 @@ function slBox(a: Record<string, unknown>): string {
 
 function allDoneBox(a: Record<string, unknown>): string {
   const tf = String(a.timeframe || '').toUpperCase();
-  const entry = Number(a.entry);
+  const entry = r2(a.entry);
   const rows = [` ENTRY : $${money(entry)}`];
   return box(`🎉 ${tf} ALL TPs DONE`.trim(), rows);
 }
