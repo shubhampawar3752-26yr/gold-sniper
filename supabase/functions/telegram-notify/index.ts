@@ -1,7 +1,6 @@
-// Gold Sniper — Telegram alert delivery
-// Triggered by a Postgres trigger on public.alerts (see sql/telegram_trigger.sql)
-// or called directly with { type, timeframe, direction, entry, sl, tp, price, tpNum, tpPrice, cycle }
-// Secrets required: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (comma-separated for multiple chats)
+// Gold Sniper — Telegram alert delivery (boxed layout)
+// Triggered by a Postgres trigger on public.alerts, or called directly with an alert payload.
+// Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (comma-separated for multiple chats)
 
 const BOT_TOKEN = Deno.env.get('TELEGRAM_BOT_TOKEN') || '';
 const CHAT_IDS = (Deno.env.get('TELEGRAM_CHAT_ID') || '')
@@ -21,78 +20,147 @@ function money(v: unknown): string {
   return Number.isFinite(n) && n !== 0 ? n.toFixed(2) : '?';
 }
 
-// alerts.tp is a JSONB object on entry alerts: { atr, rsi, tp1, tp2, tp3, aiReason, ... }
-// On older rows it can be a plain number. Handle both.
-function tpLines(tp: unknown): string[] {
+function signed(v: number): string {
+  return `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
+}
+
+// alerts.tp is a JSONB object on entry rows: { atr, rsi, tp1, tp2, tp3, ... }
+// Older rows may carry a plain number.
+function tpLevels(tp: unknown): number[] {
   if (tp && typeof tp === 'object') {
     const o = tp as Record<string, unknown>;
-    const out: string[] = [];
-    if (Number(o.tp1)) out.push(`TP1 $${money(o.tp1)}`);
-    if (Number(o.tp2)) out.push(`TP2 $${money(o.tp2)}`);
-    if (Number(o.tp3)) out.push(`TP3 $${money(o.tp3)}`);
-    if (out.length === 0 && Number(o.tp)) out.push(`TP $${money(o.tp)}`);
+    const out = [Number(o.tp1), Number(o.tp2), Number(o.tp3)].filter((n) => Number.isFinite(n) && n !== 0);
+    if (out.length === 0 && Number(o.tp)) return [Number(o.tp)];
     return out;
   }
   const v = Number(tp);
-  return Number.isFinite(v) && v > 0 ? [`TP $${money(v)}`] : [];
+  return Number.isFinite(v) && v > 0 ? [v] : [];
 }
 
-function buildMessage(a: Record<string, unknown>): string {
-  const type = String(a.type || '').toLowerCase();
+function rMultiple(entry: number, sl: number, tp: number): string {
+  const risk = Math.abs(entry - sl);
+  if (!Number.isFinite(risk) || risk === 0 || !Number.isFinite(tp)) return '';
+  const r = Math.abs(entry - tp) / risk;
+  if (!Number.isFinite(r) || r === 0) return '';
+  const rounded = Math.round(r);
+  const text = Math.abs(r - rounded) < 0.05
+    ? String(rounded)
+    : r.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  return `(${text}R)`;
+}
+
+// ---------- box drawing ----------
+const INNER = 28;
+const TOP = `╔${'═'.repeat(INNER)}╗`;
+const MID = `╠${'═'.repeat(INNER)}╣`;
+const BOT = `╚${'═'.repeat(INNER)}╝`;
+
+function pad(s: string, n: number): string {
+  return s.length >= n ? s.slice(0, n) : s + ' '.repeat(n - s.length);
+}
+function center(s: string, n: number): string {
+  if (s.length >= n) return s.slice(0, n);
+  const left = Math.floor((n - s.length) / 2);
+  return ' '.repeat(left) + s + ' '.repeat(n - s.length - left);
+}
+function row(content: string): string {
+  return `║${pad(content, INNER)}║`;
+}
+const SEP = '__SEP__';
+function box(title: string, body: string[]): string {
+  const lines = [TOP, row(center(` ${title} `, INNER)), MID];
+  for (const l of body) lines.push(l === SEP ? MID : row(l));
+  lines.push(BOT);
+  return lines.join('\n');
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function entryBox(a: Record<string, unknown>): string {
   const tf = String(a.timeframe || '').toUpperCase();
   const dir = String(a.direction || '').toUpperCase();
-  const cycle = a.cycle ? `#${a.cycle}` : '';
-  const entry = money(a.entry);
+  const entry = Number(a.entry);
+  const sl = Number(a.sl);
+  const tps = tpLevels(a.tp);
+  const icon = dir === 'SELL' ? '🔴' : '🟢';
+
+  const rows: string[] = [];
+  rows.push(` ENTRY : $${money(entry)}`);
+  if (Number.isFinite(sl) && sl !== 0) {
+    rows.push(` SL    : $${money(sl)}  (${signed(entry - sl)})`);
+  }
+  if (tps.length) {
+    rows.push(SEP);
+    tps.forEach((tp, i) => {
+      const r = Number.isFinite(sl) && sl !== 0 ? rMultiple(entry, sl, tp) : '';
+      rows.push(` TP ${i + 1}  : $${money(tp)}${r ? `  ${r}` : ''}`);
+    });
+  }
+  return box(`${icon} ${tf} ${dir} SIGNAL`.trim(), rows);
+}
+
+function tpBox(a: Record<string, unknown>): string {
+  const tf = String(a.timeframe || '').toUpperCase();
+  const n = a.tp_num ?? a.tpNum ?? '';
+  const px = a.tp_price ?? a.tpPrice ?? a.price;
+  const entry = Number(a.entry);
+  const price = Number(px);
+  const rows = [` PRICE : $${money(price)}`];
+  if (Number.isFinite(entry) && entry !== 0) rows.push(` ENTRY : $${money(entry)}`);
+  return box(`✅ ${tf} TP${n} HIT`.trim(), rows);
+}
+
+function slBox(a: Record<string, unknown>): string {
+  const tf = String(a.timeframe || '').toUpperCase();
+  const price = Number(a.price);
+  const entry = Number(a.entry);
+  const rows = [` PRICE : $${money(price)}`];
+  if (Number.isFinite(entry) && entry !== 0) rows.push(` ENTRY : $${money(entry)}`);
+  return box(`🛑 ${tf} SL HIT`.trim(), rows);
+}
+
+function allDoneBox(a: Record<string, unknown>): string {
+  const tf = String(a.timeframe || '').toUpperCase();
+  const entry = Number(a.entry);
+  const rows = [` ENTRY : $${money(entry)}`];
+  return box(`🎉 ${tf} ALL TPs DONE`.trim(), rows);
+}
+
+// Returns { text, parseMode }
+function buildMessage(a: Record<string, unknown>): { text: string; parseMode: string } {
+  const type = String(a.type || '').toLowerCase();
 
   switch (type) {
     case 'entry':
-      return [
-        `🟢 ENTRY ${tf} ${dir}`.trim(),
-        `Entry $${entry}`,
-        a.sl ? `SL $${money(a.sl)}` : '',
-        ...tpLines(a.tp),
-        cycle,
-      ].filter(Boolean).join('\n');
-
-    case 'tp': {
-      const n = a.tp_num ?? a.tpNum ?? '?';
-      const px = a.tp_price ?? a.tpPrice ?? a.price;
-      return [
-        `✅ TP${n} HIT ${tf}`.trim(),
-        `Price $${money(px)}`,
-        `Entry $${entry}`,
-        cycle,
-      ].filter(Boolean).join('\n');
-    }
-
+      return { text: `<pre>${escapeHtml(entryBox(a))}</pre>`, parseMode: 'HTML' };
+    case 'tp':
+      return { text: `<pre>${escapeHtml(tpBox(a))}</pre>`, parseMode: 'HTML' };
     case 'sl':
-      return [
-        `🛑 SL HIT ${tf}`.trim(),
-        `Price $${money(a.price)}`,
-        `Entry $${entry}`,
-        cycle,
-      ].filter(Boolean).join('\n');
-
+      return { text: `<pre>${escapeHtml(slBox(a))}</pre>`, parseMode: 'HTML' };
     case 'alldone':
-      return [
-        `🎉 ALL TPs DONE ${tf}`.trim(),
-        entry !== '?' ? `Entry $${entry}` : '',
-        cycle,
-      ].filter(Boolean).join('\n');
-
+      return { text: `<pre>${escapeHtml(allDoneBox(a))}</pre>`, parseMode: 'HTML' };
     case 'test':
-      return `🧪 Test alert\nGold Sniper Telegram delivery is working.`;
-
+      return { text: '🧪 Test alert\nGold Sniper Telegram delivery is working.', parseMode: 'HTML' };
     default:
-      return `ℹ️ ${type || 'alert'} ${tf} ${dir}\n${JSON.stringify(a)}`.trim();
+      return {
+        text: `<pre>${escapeHtml(`ℹ️ ${type || 'alert'}\n${JSON.stringify(a, null, 1)}`)}</pre>`,
+        parseMode: 'HTML',
+      };
   }
 }
 
-async function sendOne(chatId: string, text: string) {
+async function sendOne(chatId: string, text: string, parseMode: string) {
   const resp = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text, disable_web_page_preview: true }),
+    body: JSON.stringify({
+      chat_id: chatId,
+      text,
+      parse_mode: parseMode,
+      disable_web_page_preview: true,
+    }),
   });
   const data = await resp.json().catch(() => ({}));
   return { chat_id: chatId, ok: resp.ok && data?.ok === true, error: data?.description ?? null };
@@ -103,7 +171,6 @@ Deno.serve(async (req) => {
 
   try {
     const body = await req.json().catch(() => ({}));
-    // pg_net trigger sends the row wrapped as { record: {...} }
     const alert = (body.record ?? body) as Record<string, unknown>;
 
     if (!BOT_TOKEN) {
@@ -119,8 +186,17 @@ Deno.serve(async (req) => {
       );
     }
 
-    const text = typeof body.text === 'string' ? body.text : buildMessage(alert);
-    const results = await Promise.all(CHAT_IDS.map((id) => sendOne(id, text)));
+    let text: string;
+    let parseMode = 'HTML';
+    if (typeof body.text === 'string') {
+      text = body.text;
+    } else {
+      const built = buildMessage(alert);
+      text = built.text;
+      parseMode = built.parseMode;
+    }
+
+    const results = await Promise.all(CHAT_IDS.map((id) => sendOne(id, text, parseMode)));
     const sent = results.filter((r) => r.ok).length;
 
     return new Response(
