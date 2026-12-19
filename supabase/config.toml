@@ -20,3 +20,6 @@ verify_jwt = false
 
 [functions.update-prev-close]
 verify_jwt = false
+
+[functions.telegram-notify]
+verify_jwt = false
