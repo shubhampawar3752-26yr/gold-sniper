@@ -67,13 +67,13 @@ function buildMessage(a: Record<string, unknown>): string {
       const tps = tpLevels(a.tp).map(r2);
       const icon = dir === 'SELL' ? '🔴' : '🟢';
 
-      const lines = [`${icon} ${tf} ${dir} SIGNAL`.trim(), `ENTRY : $${money(entry)}`];
+      const lines = [`${icon} ${tf} ${dir} SIGNAL`.trim(), `💰 ENTRY : $${money(entry)}`];
       if (Number.isFinite(sl) && sl !== 0) {
-        lines.push(`SL : $${money(sl)} (${signed(entry - sl)})`);
+        lines.push(`🛑 SL : $${money(sl)} (${signed(entry - sl)})`);
       }
       tps.forEach((tp, i) => {
         const r = Number.isFinite(sl) && sl !== 0 ? rMultiple(entry, sl, tp) : '';
-        lines.push(`TP${i + 1} : $${money(tp)}${r ? ` ${r}` : ''}`);
+        lines.push(`🎯 TP${i + 1} : $${money(tp)}${r ? ` ${r}` : ''}`);
       });
       return lines.join('\n');
     }
@@ -82,7 +82,7 @@ function buildMessage(a: Record<string, unknown>): string {
       const n = a.tp_num ?? a.tpNum ?? '';
       const px = a.tp_price ?? a.tpPrice ?? a.price;
       const entry = r2(a.entry);
-      const lines = [`✅ ${tf} TP${n} HIT`.trim(), `PRICE : $${money(px)}`];
+      const lines = [`🔥 ${tf} TP${n} HIT`.trim(), `PRICE : $${money(px)}`];
       if (Number.isFinite(entry) && entry !== 0) lines.push(`ENTRY : $${money(entry)}`);
       return lines.join('\n');
     }
