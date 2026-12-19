@@ -60,13 +60,30 @@ const TOP = `╔${'═'.repeat(INNER)}╗`;
 const MID = `╠${'═'.repeat(INNER)}╣`;
 const BOT = `╚${'═'.repeat(INNER)}╝`;
 
+// Emoji occupy two monospace cells but are one JS character, so every width
+// calculation must use display width, otherwise the frame's right edge shifts.
+function dw(s: string): number {
+  let w = 0;
+  for (const ch of s) {
+    const cp = ch.codePointAt(0) ?? 0;
+    const wide =
+      (cp >= 0x1f300 && cp <= 0x1faff) || // pictographs, symbols, emoticons
+      (cp >= 0x2600 && cp <= 0x27bf) ||   // misc symbols & dingbats (✅ 🛑 …)
+      (cp >= 0xfe0f && cp <= 0xfe0f) ||   // variation selector
+      cp === 0x2b50 || cp === 0x2b55;     // ⭐ ⭕
+    w += wide ? 2 : 1;
+  }
+  return w;
+}
 function pad(s: string, n: number): string {
-  return s.length >= n ? s.slice(0, n) : s + ' '.repeat(n - s.length);
+  const w = dw(s);
+  return w >= n ? s : s + ' '.repeat(n - w);
 }
 function center(s: string, n: number): string {
-  if (s.length >= n) return s.slice(0, n);
-  const left = Math.floor((n - s.length) / 2);
-  return ' '.repeat(left) + s + ' '.repeat(n - s.length - left);
+  const w = dw(s);
+  if (w >= n) return s;
+  const left = Math.floor((n - w) / 2);
+  return ' '.repeat(left) + s + ' '.repeat(n - w - left);
 }
 function row(content: string): string {
   return `║${pad(content, INNER)}║`;
